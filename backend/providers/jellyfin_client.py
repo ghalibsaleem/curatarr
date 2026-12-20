@@ -9,7 +9,8 @@ the specific libraries the user picked (saves compute vs. a full server scan).
   - GET  /ScheduledTasks/{taskId}              -> {State, LastExecutionResult}
   - GET  /Library/VirtualFolders               -> libraries (Name, ItemId, ...)
   - POST /Items/{itemId}/Refresh?...           -> refresh one library
-Auth via the X-Emby-Token header. Stdlib only (urllib).
+Auth via `Authorization: MediaBrowser Token="<key>"`. The legacy X-Emby-Token
+header is disabled by default since Jellyfin 12. Stdlib only (urllib).
 """
 from __future__ import annotations
 
@@ -36,7 +37,9 @@ class JellyfinClient:
         if query:
             url += "?" + urllib.parse.urlencode(query)
         headers = {
-            "X-Emby-Token": self.api_key,
+            # Current auth scheme; legacy X-Emby-Token is off by default in
+            # Jellyfin 12+, and this form also works on older versions.
+            "Authorization": f'MediaBrowser Token="{self.api_key}"',
             "Content-Type": "application/json",
             "User-Agent": "curatarr/1",
         }
