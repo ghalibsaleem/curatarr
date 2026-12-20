@@ -1,7 +1,9 @@
 // App version, Overview stats, and Sync.
 import { api, $, el, fmtTime, jsonPost, toast } from "./util.js";
 import { loadGroups, loadList } from "./browse.js";
+import { loadImported } from "./imported.js";
 import { openSettings } from "./settings.js";
+import { state } from "./state.js";
 
 let hasSource = false;
 
@@ -43,14 +45,29 @@ export async function runSync() {
   btns.forEach(b => { b.disabled = true; });
   if (spin) spin.classList.remove("hidden");   // header indicator (any trigger)
   toast("Sync started…");
+  let r;
   try {
-    const r = await jsonPost("/api/sync", {});
-    toast(`Synced · ${r.parsed.toLocaleString()} entries`);
-    await refreshStatus();
-    await loadGroups();
-    await loadList();
+    r = await jsonPost("/api/sync", {});
   } catch (e) {
     toast("Sync failed: " + e);
+    btns.forEach(b => { b.disabled = false; });
+    if (spin) spin.classList.add("hidden");
+    return;
+  }
+  // The sync itself succeeded. Redraw the open tab; a redraw problem must not
+  // be reported as a failed sync. The Imported tab has its own loader
+  // (/api/groups only knows live|movie|series).
+  try {
+    await refreshStatus();
+    if (state.tab === "imported") {
+      await loadImported();
+    } else {
+      await loadGroups();
+      await loadList();
+    }
+    toast(`Synced · ${r.parsed.toLocaleString()} entries`);
+  } catch (e) {
+    toast(`Synced · ${r.parsed.toLocaleString()} entries (list refresh failed: ${e})`);
   } finally {
     btns.forEach(b => { b.disabled = false; });
     if (spin) spin.classList.add("hidden");
