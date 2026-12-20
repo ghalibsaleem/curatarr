@@ -67,6 +67,9 @@ def series_id_of(series_key: str) -> int:
     return zlib.crc32(series_key.encode("utf-8")) or 1
 
 
+_EMPTY_PLACEHOLDER = {"movie": "Curatarr (no movies)", "series": "Curatarr (no series)"}
+
+
 def _category_name(group: str) -> str:
     return group if group else "Uncategorized"
 
@@ -100,11 +103,15 @@ class XtreamPanelService:
 
     # --- categories -------------------------------------------------------
     def _categories(self, kind: str) -> list[dict]:
-        return [{
+        cats = [{
             "category_id": cat_id(kind, c["name"]),
             "category_name": _category_name(c["name"]),
             "parent_id": 0,
         } for c in self.ledger.categories(kind)]
+        if not cats and kind in _EMPTY_PLACEHOLDER:
+            name = _EMPTY_PLACEHOLDER[kind]
+            cats = [{"category_id": cat_id(kind, name), "category_name": name, "parent_id": 0}]
+        return cats
 
     def _resolve_group(self, kind: str, category_id: Optional[str]) -> Optional[str]:
         if not category_id:
