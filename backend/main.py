@@ -47,10 +47,23 @@ def healthz():
     return {"ok": True}
 
 
+# Frontend files must be revalidated on every load: without Cache-Control,
+# browsers cache them heuristically and keep running old JS after an update.
+# "no-cache" still allows the cache, but checks the ETag first (cheap 304).
+_NO_CACHE = {"Cache-Control": "no-cache"}
+
+
+class _RevalidatingStaticFiles(StaticFiles):
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers.update(_NO_CACHE)
+        return response
+
+
 @app.get("/")
 def index():
-    return FileResponse(os.path.join(settings.frontend_dir, "index.html"))
+    return FileResponse(os.path.join(settings.frontend_dir, "index.html"), headers=_NO_CACHE)
 
 
 # Static frontend (must be mounted last so explicit routes take precedence).
-app.mount("/", StaticFiles(directory=settings.frontend_dir), name="static")
+app.mount("/", _RevalidatingStaticFiles(directory=settings.frontend_dir), name="static")
